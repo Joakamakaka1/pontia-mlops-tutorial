@@ -1,0 +1,21 @@
+# Infrastructure as Code — Render Blueprint
+# Este archivo permite recrear el servicio en Render de forma reproducible
+# sin necesidad de configuración manual por la UI.
+# Docs: https://render.com/docs/infrastructure-as-code
+version: "1"
+services:
+  - type: web
+    name: pontia-mlops-gcortina
+    runtime: python
+    repo: https://github.com/Joakamakaka1/pontia-mlops-gcortina
+    plan: free
+    region: frankfurt
+    branch: main
+    rootDir: deployment
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port 8080
+    envVars:
+      - key: GITHUB_REPO
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
