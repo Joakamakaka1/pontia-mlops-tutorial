@@ -30,10 +30,23 @@ async def lifespan(app: FastAPI):
         # Get GitHub repo info from environment or use defaults
         github_repo = os.getenv("GITHUB_REPO", "tu-usuario/tu-repo")
 
+        # Build request headers with optional authentication
+        # Authenticated requests get 5000 req/hour vs 60 for anonymous
+        headers = {"Accept": "application/vnd.github.v3+json"}
+        github_token = os.getenv("GITHUB_TOKEN")
+        if github_token:
+            headers["Authorization"] = f"token {github_token}"
+            logger.info("Using authenticated GitHub API requests")
+        else:
+            logger.warning(
+                "No GITHUB_TOKEN configured — anonymous requests are limited to 60/hour"
+            )
+
         # Download latest release from GitHub
         logger.info(f"Fetching latest release from {github_repo}...")
         response = requests.get(
-            f"https://api.github.com/repos/{github_repo}/releases/latest"
+            f"https://api.github.com/repos/{github_repo}/releases/latest",
+            headers=headers,
         )
         response.raise_for_status()
         release = response.json()
@@ -54,7 +67,7 @@ async def lifespan(app: FastAPI):
                 raise ValueError(f"{asset_name} not found in latest release")
 
         # Download and load model
-        logger.info(f"Downloading model, scaler, and encoders...")
+        logger.info("Downloading model, scaler, and encoders...")
 
         model_data = requests.get(assets_to_download["model.pkl"]).content
         with tempfile.NamedTemporaryFile(delete=False, suffix=".pkl") as f:
@@ -86,12 +99,12 @@ async def lifespan(app: FastAPI):
 
     yield
 
-    # Cleanup
+    # Cleanup temporary files on shutdown
     for temp_file in temp_files:
         try:
             if Path(temp_file).exists():
                 Path(temp_file).unlink()
-        except:
+        except Exception:
             pass
 
 
